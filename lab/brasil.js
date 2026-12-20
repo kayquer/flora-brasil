@@ -10,7 +10,7 @@
 // Parâmetros de URL: vista, modo, paisagem, especie, grupo, seca, crescimento,
 // vento, quantidade, alcance, hora, chuva, gl.
 import * as T from 'three/webgpu'
-import {uniform,smoothstep,positionWorld,cameraPosition,float,length,texture,uv,vec2,vec3,mix,max} from 'three/tsl'
+import {uniform,smoothstep,positionWorld,cameraPosition,float,length,texture,uv,vec2,vec3,mix,max,asin} from 'three/tsl'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js'
 import {createWildPlant,createBiome} from 'flora-brasil'
@@ -82,6 +82,8 @@ scene.background=new T.Color(0xb9cdd6)
 scene.fog=new T.Fog(0xc9d2c6,60,160)
 const camera=new T.PerspectiveCamera(42,1,.08,4000)
 const controls=new OrbitControls(camera,renderer.domElement)
+// Gancho para os testes automáticos: ?depurar expõe câmera e estado.
+if(q.has('depurar'))window.__flora={camera,controls,state}
 controls.enableDamping=true
 controls.maxPolarAngle=Math.PI*.495
 const sky=new T.HemisphereLight(0xe2eeff,0xb59a74,1.25)
@@ -177,6 +179,7 @@ async function aplicaFundo(id){
   }
   panoAltura=2*Math.PI*raio*h/(COPIAS*w)
   pano.scale.set(raio,panoAltura,raio)
+  nuvem.topo.value=Math.atan2(panoAltura*HORIZONTE,raio*.97)
   pano.visible=true
   ceu()
 }
@@ -199,60 +202,76 @@ const estrelas=(()=>{
 ceuNoturno.add(lua,estrelas)
 scene.add(ceuNoturno)
 
-// Nuvens: um cilindro logo por dentro do fundo pintado, com ruído fractal
-// que fecha o céu limpo das pinturas conforme a chuva. A base fica escura,
-// perto do horizonte descem cortinas de chuva, e tudo anda com o vento.
+// Nuvens: uma camada plana vista de baixo. A direção do olhar é projetada
+// no plano das nuvens, então perto do horizonte elas achatam sozinhas e o
+// cilindro (dentro do fundo pintado) emenda sem costura com o teto que fecha
+// o céu acima da pintura. Com chuva cobrem tudo; no tempo seco ficam só
+// umas nuvens esparsas lá no alto, onde a pintura acaba.
 const nuvemTex=(()=>{
-  const W=1024,H=256,c=document.createElement('canvas')
-  c.width=W;c.height=H
-  const ctx=c.getContext('2d'),img=ctx.createImageData(W,H)
-  // Ruído de valor periódico na horizontal, para a volta fechar sem emenda.
+  const N=512,c=document.createElement('canvas')
+  c.width=c.height=N
+  const ctx=c.getContext('2d'),img=ctx.createImageData(N,N)
+  // Ruído de valor periódico nas duas direções: a textura repete sem emenda.
   const R=new Float32Array(64*64).map(()=>Math.random())
   const ruido=(x,y,p)=>{
     const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi
     const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy)
-    const v=(i,j)=>R[((((xi+i)%p)+p)%p)%64+((yi+j)&63)*64]
+    const v=(i,j)=>R[(((xi+i)%p)+p)%p+((((yi+j)%p)+p)%p)*64]
     return (v(0,0)*(1-sx)+v(1,0)*sx)*(1-sy)+(v(0,1)*(1-sx)+v(1,1)*sx)*sy
   }
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     let a=0,f=1,soma=0
-    for(let o=0;o<5;o++){
-      const p=8*f
-      // As nuvens achatam perto do horizonte (perspectiva).
-      a+=ruido(x/W*p,y/H*p*.45*(1+y/H*1.5),p)/f;soma+=1/f;f*=2
-    }
-    const v=Math.round(a/soma*255),k=(y*W+x)*4
+    for(let o=0;o<5;o++){const p=4*f;a+=ruido(x/N*p,y/N*p,p)/f;soma+=1/f;f*=2}
+    const v=Math.round(a/soma*255),k=(y*N+x)*4
     img.data[k]=img.data[k+1]=img.data[k+2]=v;img.data[k+3]=255
   }
   ctx.putImageData(img,0,0)
   const t=new T.CanvasTexture(c)
-  t.wrapS=T.RepeatWrapping
+  t.wrapS=t.wrapT=T.RepeatWrapping
   return t
 })()
-const nuvem={cobertura:uniform(0),escuro:uniform(0),deriva:uniform(0),horizonte:uniform(1-HORIZONTE),
-  cor:uniform(new T.Color(0xffffff)),clarao:uniform(0)}
-const nuvemMat=new T.MeshBasicNodeMaterial({transparent:true,side:T.BackSide,depthWrite:false,fog:false})
-{
-  const v=uv().y,ceuV=v.sub(nuvem.horizonte).div(float(1).sub(nuvem.horizonte))
-  const d=texture(nuvemTex,vec2(uv().x.mul(3).add(nuvem.deriva),ceuV)).r
-  const d2=texture(nuvemTex,vec2(uv().x.mul(5).sub(nuvem.deriva.mul(.6)),ceuV.mul(.7).add(.3))).r
+const nuvem={cobertura:uniform(0),alto:uniform(.4),topo:uniform(.7),escuro:uniform(0),deriva:uniform(0),
+  horizonte:uniform(1-HORIZONTE),cor:uniform(new T.Color(0xffffff)),clarao:uniform(0)}
+function materialNuvem(comFaixa){
+  const m=new T.MeshBasicNodeMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,fog:false})
+  const dir=positionWorld.sub(cameraPosition).normalize()
+  const el=dir.y
+  const q=dir.xz.div(max(el,.035))
+  const vento=vec2(nuvem.deriva.mul(6),nuvem.deriva.mul(1.5))
+  const d=texture(nuvemTex,q.mul(.5).add(vento)).r
+  const d2=texture(nuvemTex,q.mul(1.3).sub(vento.mul(.7))).r
   const dens=d.mul(.7).add(d2.mul(.3))
-  const limiar=float(1).sub(nuvem.cobertura)
-  const corpo=smoothstep(limiar.sub(.12),limiar.add(.1),dens)
-  // Faixa de chuva e névoa perto do horizonte, mais forte no temporal.
-  const faixa=smoothstep(nuvem.horizonte.sub(.035),nuvem.horizonte.add(.02),v)
-    .mul(float(1).sub(smoothstep(nuvem.horizonte.add(.05),nuvem.horizonte.add(.28),v)))
-  const alfa=max(corpo.mul(smoothstep(nuvem.horizonte,nuvem.horizonte.add(.06),v)),faixa.mul(nuvem.cobertura.mul(.85)))
-  nuvemMat.opacityNode=alfa.mul(smoothstep(0,.08,nuvem.cobertura))
+  // Ângulo em radianos (aprox.): acima do topo da pintura entra a cobertura
+  // de tempo bom; com chuva vale a da chuva em todo o céu.
+  const ang=asin(el)
+  const cob=max(nuvem.cobertura,nuvem.alto.mul(smoothstep(nuvem.topo.sub(.2),nuvem.topo.add(.05),ang)))
+  const limiar=float(1).sub(cob)
+  const corpo=smoothstep(limiar.sub(.12),limiar.add(.1),dens).mul(smoothstep(.005,.06,el))
+  let alfa=corpo
+  if(comFaixa){
+    // Faixa de chuva e névoa perto do horizonte, mais forte no temporal.
+    const v=uv().y
+    const faixa=smoothstep(nuvem.horizonte.sub(.035),nuvem.horizonte.add(.02),v)
+      .mul(float(1).sub(smoothstep(nuvem.horizonte.add(.05),nuvem.horizonte.add(.28),v)))
+    alfa=max(corpo,faixa.mul(nuvem.cobertura.mul(.85)))
+  }
+  m.opacityNode=alfa.mul(smoothstep(0,.08,cob))
   // Topo iluminado e base escura; o escuro cresce com a chuva.
   const luz=mix(float(.55),float(1.08),smoothstep(.35,.85,dens)).mul(float(1).sub(nuvem.escuro))
-  nuvemMat.colorNode=nuvem.cor.mul(luz).add(vec3(.75,.8,1).mul(nuvem.clarao.mul(corpo)))
+  m.colorNode=nuvem.cor.mul(luz).add(vec3(.75,.8,1).mul(nuvem.clarao.mul(corpo)))
+  return m
 }
-const nuvens=new T.Mesh(pano.geometry,nuvemMat)
+const nuvens=new T.Mesh(pano.geometry,materialNuvem(true))
 nuvens.renderOrder=-8
 nuvens.frustumCulled=false
 nuvens.scale.set(.97,1,.97)
 pano.add(nuvens)
+// Teto: fecha o cilindro por cima, onde antes só havia a cor lisa do fundo.
+const teto=new T.Mesh(new T.CircleGeometry(1,96).rotateX(Math.PI/2).translate(0,.5,0),materialNuvem(false))
+teto.renderOrder=-8
+teto.frustumCulled=false
+teto.scale.set(.97,1,.97)
+pano.add(teto)
 
 const lowMaterial=createLowPolyNodeMaterial()
 let atual=null,geracao=0
@@ -295,6 +314,7 @@ function ceu(){
   saia.material.color.copy(saiaBase).multiply(tinta)
   nuvem.cobertura.value=[0,.62,.86,1][state.chuva]
   nuvem.escuro.value=[0,.12,.32,.5][state.chuva]
+  nuvem.alto.value=.4*(.35+.65*solF)
   nuvem.cor.value.copy(C.cinza).lerp(C.branco,.45).multiply(tinta).multiplyScalar(.5+.5*solF)
   scene.background.copy(fundoBase).multiply(tinta)
   scene.fog.color.copy(neblinaBase).multiply(tinta)
