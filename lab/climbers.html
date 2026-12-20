@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WeedsJS · Climber lab</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--txt:#fffbea;--lime:#e3efaf;--line:#cfe0c63c;--bg:#0e1916}
+body{margin:0;color:var(--txt);background:var(--bg);font:14px Arial,sans-serif;overflow:hidden;height:100dvh;display:flex;flex-direction:column}
+header,footer,.set,nav,button,select{display:flex;align-items:center}
+header,footer{gap:16px;justify-content:space-between;padding:15px 26px;flex-shrink:0}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding-block:18px 22px;gap:clamp(16px,2.6vw,48px)}
+.set{gap:10px}
+h1 a{color:inherit;text-decoration:none}
+h1 a:hover{color:var(--lime)}
+h1{font:italic 32px Georgia,serif;letter-spacing:-1.6px;margin:0}
+h2{font:italic clamp(34px,3.74vw,68px)/1.04 Georgia,serif;letter-spacing:-.043em;margin:8px 0}
+p{margin:0}
+small,label{color:var(--lime);font:600 10px Arial;letter-spacing:1.75px;text-transform:uppercase}
+#title{padding-left:12px;border-left:1px solid #aeb8a676}
+nav{background:#192922;padding:4px;border-radius:30px}
+button,select{border:0;color:var(--txt);font:500 14px Arial;height:36px;border-radius:24px;padding:0 16px;justify-content:center;cursor:pointer;background:transparent}
+select,button.solid{background:#1b2c25;border:1px solid var(--line)}
+select{padding:0 12px}
+button:hover,select:hover{background:#334936}
+button[aria-pressed=true],#replay{color:#102015;background:var(--lime)}
+#replay:hover{background:#f4ffd3}
+:focus-visible{outline:2px solid #ffe89e;outline-offset:3px}
+button{white-space:nowrap}#replay{min-width:132px}
+main{position:relative;flex:1;min-height:0;cursor:grab;user-select:none;isolation:isolate}
+main:active{cursor:grabbing}
+main canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;touch-action:none}
+aside{position:absolute;bottom:0;left:0;right:0;padding:100px 33px 28px;background:linear-gradient(transparent,#071914b8);pointer-events:none;text-shadow:0 2px 9px #0e191681}
+aside p{color:#fffde8;font-size:15px}
+#status{position:absolute;top:44%;left:0;right:0;text-align:center;padding:18px;color:#fff4cd}
+#views{position:absolute;top:20px;right:24px;background:#102019d9;box-shadow:0 4px 14px #0721141c}
+#views button{height:31px;padding:0 13px;font-size:13px}
+#metrics{position:absolute;right:30px;bottom:28px;text-align:right;font-size:12px;line-height:1.7;color:#fffce3;pointer-events:none;font-variant-numeric:tabular-nums}
+#stats{font-weight:bold;letter-spacing:.6px}
+label{display:block;position:relative;font-size:10px;letter-spacing:1.4px}
+label select{margin-top:9px;min-width:126px}
+output{position:absolute;right:0;letter-spacing:.25px;font-weight:400;font-variant-numeric:tabular-nums;font-size:12px;color:#fffbea;text-transform:none}
+input{display:block;width:100%;height:36px;margin:9px 0 0;accent-color:var(--lime);cursor:pointer}
+.range{flex:1;min-width:100px}
+#species{max-width:205px}
+#copy{align-self:flex-end;color:var(--lime);min-width:94px}
+@media(max-width:980px){
+  header,footer{padding:12px 16px;gap:12px}
+  footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px}
+  .range{grid-row:2;min-width:0}input{height:25px;margin-top:3px}
+  #species,label select{width:100%;max-width:none;min-width:0}
+  footer label select{margin-top:5px;height:34px}
+  #copy{height:34px;min-width:0}
+  header button{padding-inline:11px;font-size:13px}
+  #views{right:15px;top:14px}
+  aside{padding:80px 18px 20px}
+  #metrics{right:19px;bottom:18px}
+}
+@media(max-width:765px){
+  header{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 12px}
+  header nav{grid-row:2;grid-column:1/-1}
+  header nav button{flex:1;height:30px}
+  h1{font-size:26px}
+  #title{font-size:9px;letter-spacing:1px;padding-left:7px}
+  .set{gap:6px}
+  #replay{min-width:106px}
+  #views{top:10px;right:10px}
+  #views button{padding:0 10px;height:27px;font-size:12px}
+  #metrics{display:none}
+  aside p{font-size:13px}
+  aside{padding:48px 14px 14px}
+  h2{font-size:32px;margin:3px 0 6px}
+  small{font-size:9px}
+  footer{gap:10px 14px;padding:11px 12px max(11px,env(safe-area-inset-bottom))}
+  footer label{font-size:9px;letter-spacing:.79px}
+  #copy,select{font-size:13px;padding:0 6px}
+  output{font-size:10px}
+}
+@media(max-width:560px){
+  footer{grid-template-columns:repeat(9,minmax(0,1fr));column-gap:6px}
+  footer label{grid-column:span 3}
+  footer label:first-child{grid-column:span 4}
+  #copy{grid-column:span 2}
+  .range{padding:0 3px}
+  output{right:3px}
+}
+@media(max-width:385px){#title{display:none}.range{letter-spacing:.24px}#copy{font-size:11px}footer{padding-inline:7px}}
+@media(max-height:540px) and (orientation:landscape){
+ header{display:flex;gap:5px;padding:5px 10px}
+ header button{height:30px;padding:0 8px}#title,#metrics,aside p{display:none}
+ header nav{padding:2px}
+ footer{display:flex;padding:7px 10px;gap:12px}
+ footer label{min-width:0}footer label:first-child{max-width:22vw}footer label select{width:100%}
+ #copy{align-self:center;min-width:62px}#wind{display:none}
+ aside{padding:42px 12px 10px}h2{font-size:26px}
+}
+</style></head>
+<body>
+<header>
+<div class="set"><h1><a href="./index.html" title="Back to the field lab">WeedsJS</a></h1><small id="title">Climber lab</small></div>
+<nav id="supports" aria-label="Support"><button data-site="wall">Wall</button><button data-site="corner">Corner</button><button data-site="window">Window</button><button data-site="pole">Post</button></nav>
+<div class="set"><button class="solid" id="wind" aria-pressed="false">Wind</button><button id="replay">Replay growth</button></div>
+</header>
+<main id="stage">
+<div id="status" role="status">Growing the first shoots…</div>
+<nav id="views" aria-label="Camera"><button data-view="overview">Overview</button><button data-view="detail">Detail</button><button data-view="top">Top</button><button data-view="back">Back</button></nav>
+<aside><small id="latin"></small><h2 id="name"></h2><p id="habit"></p></aside>
+<div id="metrics"><p id="stats"></p><p id="how">Drag to orbit · Scroll to zoom</p></div>
+</main>
+<footer>
+<label>Species<select id="species"><option value="ivy">English ivy</option><option value="bostonIvy">Boston ivy</option><option value="virginiaCreeper">Virginia creeper</option><option value="honeysuckle">Honeysuckle</option><option value="clematis">Traveller’s joy</option><option value="houseVine">House grapevine</option></select></label>
+<label class="range">Density <output for="density"></output><input type="range" id="density" min="0" max="200" value="145"></label>
+<label class="range">Spread <output for="spread"></output><input type="range" id="spread" min="0" max="130" value="77"></label>
+<label class="range">Growth <output for="growth"></output><input type="range" id="growth" min="0" max="100" step=".1" value="100"></label>
+<label>Season<select id="season"><option value="spring">Spring</option><option value="summer" selected>Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+<button id="copy" class="solid">Copy JS</button>
+</footer>
+<script type="module" src="./climbers.js"></script>
+</body></html>

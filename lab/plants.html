@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WeedsJS · Plant library</title>
+<meta name="description" content="Explore 29 habitats, from a mossy root crossing to a harvestable vegetable garden. Inspect every species and compare detail levels.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2311261d'/%3E%3Cpath fill='%23dbee99' d='M14 26Q12 16 6 11Q12 12 16 20Q16 10 23 5Q19 13 19 21Q22 15 28 14Q23 18 21 26Z'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--glass:#132019eb;--ink:#f7f7e9;--muted:#e4e6d9;--lime:#e2f2ac;--stroke:#ecffdf38;--pad:clamp(18px,3vw,46px)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#202a20;color:var(--ink);font:14px/1.36 system-ui,-apple-system,sans-serif}
+[hidden],body.single .mix,body:not(.single) .solo,body:not(.cut) .mower,body:not(.wall) .training{display:none!important}
+#stage,canvas,#guides{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#guides{pointer-events:none;z-index:1;overflow:visible}
+#guides circle{pointer-events:all;touch-action:none;cursor:move;fill:var(--lime);stroke:#1d2c17;stroke-width:2}
+#guides circle:hover,#guides circle:focus{fill:white;stroke-width:3}
+#guides path{stroke:#f2ffbe;stroke-width:2.5;stroke-dasharray:6 4;fill:none;filter:drop-shadow(0 1px 3px #12230f)}
+header,footer,.story{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
+header{top:0;padding:20px var(--pad) 60px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;background:linear-gradient(#121a13ba,#121a1300)}
+@media(min-width:776px) and (min-height:625px){
+  body.harvest footer{background:radial-gradient(ellipse 66% 69% at 2% 91%,#101805c7,transparent),linear-gradient(transparent 48%,#0a150e38 70%,#0a150edd)}
+  body.harvest .controls{background:#0d1b14da}
+}
+@media(min-width:776px) and (max-height:624px){
+  body.harvest footer{background:linear-gradient(transparent 45%,#0a150e6b 80%,#0a150eee)}
+  body.harvest #yieldLine{grid-column:1/-1}
+}
+.brand,.tools,nav,.row,.pair{display:flex;align-items:center;gap:6px}
+.brand{gap:15px;white-space:nowrap}.brand strong{font:italic 29px Georgia,serif;letter-spacing:-.05em;text-shadow:0 1px 6px #0006}
+.brand a{color:var(--ink);text-decoration:none;font-size:13px;border-left:1px solid #fff6;padding:2px 0 2px 14px}
+.tools{justify-self:end;gap:8px}
+button,input,select,a,summary{pointer-events:auto;font:inherit;cursor:pointer;accent-color:var(--lime)}
+button,select,.pair,nav,.row{color:inherit;border:1px solid var(--stroke);border-radius:24px;background:var(--glass);padding:10px 16px}
+select{max-width:100%;background:#17251df2}
+button{white-space:nowrap}button:hover,select:hover{border-color:var(--lime)}
+a:hover,button:hover{color:var(--lime)}
+button[aria-pressed=true],button.strong{color:#162519;background:var(--lime);border-color:var(--lime)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+nav,.pair{gap:2px;padding:3px}
+nav button,.pair button,.row button{border:0;background:transparent;padding:7px 15px}
+#pause{min-width:78px}
+#hint{position:absolute;right:var(--pad);top:77px;z-index:2;text-align:right;font-size:12px;text-shadow:0 1px 4px #000;color:white;pointer-events:none}
+#notice{position:absolute;top:24%;left:50%;z-index:3;transform:translateX(-50%);background:var(--glass);padding:9px 16px;border-radius:22px;color:var(--lime);font-size:14px;white-space:nowrap;pointer-events:none}
+#reset{vertical-align:middle;background:#10201996;font-size:12px;padding:6px 12px;margin-left:8px}
+#status{position:absolute;top:44%;width:100%;text-align:center;pointer-events:none;z-index:3;font:italic 25px Georgia,serif;text-shadow:0 1px 6px #122013}
+footer{bottom:0;padding:110px var(--pad) max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#0b170d91 43%,#0a150ef5)}
+.story{position:relative;display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:24px}
+#kicker{font:11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.13em;color:var(--lime);text-shadow:0 1px 3px #0009}
+h1{font:italic clamp(40px,4.1vw,69px)/1.04 Georgia,serif;letter-spacing:-.045em;margin:8px 0 10px;text-shadow:0 2px 10px #0004}
+#links,#metrics{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;color:#f6f7ee;min-height:21px}
+#links a{color:inherit;text-decoration:underline;text-decoration-color:#ecf0da68;text-underline-offset:4px}
+#links a:hover{color:var(--lime);text-decoration-color:var(--lime)}
+#botanical{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;margin:-2px 0 8px;color:#e3efbc;text-shadow:0 1px 5px #0e190f90}
+#scientific{font:italic clamp(17px,1.42vw,23px)/1.15 Georgia,serif}
+#nameScope{font:10px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+#nameScope:empty{display:none}
+@media(max-width:775px),(max-height:625px){#botanical{margin:0 0 4px}#scientific{font-size:15px}#nameScope{font-size:9px}}
+#metrics{font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.controls{width:292px;flex-shrink:0;display:grid;gap:13px;padding:16px 18px;background:var(--glass);border-radius:20px;border:1px solid var(--stroke);pointer-events:auto}
+.controls label{display:grid;grid-template-columns:66px 1fr 40px;align-items:center;font-size:13px;gap:10px}
+.controls output{position:static;color:var(--lime);text-align:right;font:12px ui-monospace,monospace}
+.controls input{width:100%;min-width:0;margin:0;height:18px}
+.actions{display:flex;gap:8px}.actions button{flex:1;padding:7px 12px;background:#ffffff0d;font-size:13px}
+.actions button.strong,.actions button[aria-pressed=true]{background:var(--lime)}
+.dock{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#sites{pointer-events:auto;max-width:100%;min-width:0}
+#sites select{padding:7px 8px;min-width:0;border:0;text-align:center;color:var(--lime)}
+#dormant{position:absolute;top:39%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:12px;padding:17px 22px;background:var(--glass);border-radius:18px;border:1px solid var(--stroke);z-index:2;white-space:nowrap}
+#dormant button{color:var(--lime);padding:7px 14px}
+.conditions{align-items:center;gap:5px}
+.conditions select{background:#ffffff0d;flex:1;font-size:13px;border-radius:20px;padding:7px 6px}
+.conditions select:only-child{width:100%}
+.conditions button{padding-inline:7px}
+.conditions select option{background:#17251d}
+#links a.away{opacity:.68}
+#gardenCost{display:block;color:var(--lime);font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums;margin-top:12px;text-shadow:0 1px 5px #0e190b}
+#gardenControls select,.conditions select{min-width:0}
+@media(max-width:775px){
+ #gardenCost{font-size:11px;margin-top:7px}
+ #gardenControls{grid-column:1/-1}
+}
+@media(max-width:365px){#gardenCost{font-size:10px}}
+body.editing .conditions{display:none}
+#catalog{max-width:260px}
+#bedControls button{flex:0 0 auto;padding-inline:12px}
+#bedView[hidden]+button{flex:1}
+@media(max-width:775px){
+ body:not(.single) #yieldLine{grid-column:1/-1}
+ .controls:has(#bedControls:not([hidden]),#yieldLine:not([hidden])) .solo.actions{grid-column:1/-1}
+}
+#lod{gap:2px}
+#quality,#wire{font-size:13px;min-width:74px}
+#stats{font:12px ui-monospace,monospace;color:#e0e6db;white-space:nowrap}
+#sample nav{min-width:0}
+#singleCut:not([hidden])~button,#singleCut{padding-inline:7px}
+@media (max-width:775px){
+ body.single .controls:has(#singleCut:not([hidden])){grid-template-columns:1fr}
+ body.single .controls:has(#singleCut:not([hidden])) label{display:grid;grid-template-columns:59px 1fr 35px;align-items:center}
+ body.single .controls:has(#singleCut:not([hidden])) input{grid-row:1;grid-column:2}
+}
+#sample nav select{border:0;padding:6px 8px}
+#sample nav button{padding:7px 12px}
+#snippet{position:absolute;top:88px;left:var(--pad);max-width:calc(100vw - 2*var(--pad));padding:16px;background:var(--glass);border:1px solid var(--stroke);border-radius:15px;z-index:4}
+#snippet div{display:flex;justify-content:space-between;align-items:center}
+#snippet button{padding:4px 11px;font-size:12px}
+pre{margin-bottom:0;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+@media(min-width:1500px){#sites button{padding-inline:22px}}
+@media(max-width:1110px){#stats{display:none}#sites button{padding-inline:11px}.brand{gap:9px}.brand a{padding-left:9px}}
+@media(max-width:900px){#sites{font-size:13px}#quality{padding-inline:9px;min-width:65px}.controls{width:265px}#links{font-size:13px}#sample{gap:5px}#lod button{padding:7px 10px}#catalog{max-width:186px}}
+@media(max-width:775px){
+ header{grid-template-columns:1fr auto;gap:10px;padding-top:13px}
+ #mode{grid-row:2;grid-column:1/-1;justify-self:center}
+ .brand strong{font-size:24px}.brand a{font-size:12px}
+ .tools{gap:5px}.tools button,.tools select{font-size:12px;padding:7px 10px}
+ #pause{min-width:65px}#hint{right:13px;top:60px}#hint span{display:none}
+ footer{padding-top:84px;padding-bottom:max(13px,env(safe-area-inset-bottom))}
+ .story{display:block;margin-bottom:10px}
+ .controls{width:100%;margin-top:15px;display:grid;grid-template-columns:1fr 1fr;gap:7px 18px;border-radius:17px;padding:11px 14px}
+ .controls label{grid-template-columns:58px 1fr 32px;gap:6px;font-size:12px}
+ .controls input{height:19px}
+ .actions{gap:5px}.actions button{padding:6px 8px;font-size:12px}
+ #sites{flex:1;justify-content:space-between}#sites select{flex:1}
+ .conditions{grid-column:1/-1}.conditions select{font-size:12px;padding:5px 8px}
+ #sites button{padding:7px 5px}
+ .dock{gap:6px}
+ .dock .tools{display:block}
+ #sample{flex-wrap:wrap}#sample nav{order:-2}#sample #wire{order:-1}
+ #sample #lod{flex:1;justify-content:space-around}#lod button{flex:1}
+ #kicker{font-size:10px}h1{font-size:37px;margin:6px 0}
+ #snippet{top:106px}
+}
+@media(max-width:540px){
+ :root{--pad:13px}
+ .brand{gap:6px}.brand a{padding-left:6px}.brand strong{font-size:22px}
+ #mode{font-size:13px}
+ #sites{font-size:12px;line-height:1.04}#sites button{min-height:31px;padding:4px 12px}
+ #sites select{padding:6px 0}
+ #sites option{font-size:14px}
+ #lod button{padding-inline:6px}
+ .conditions{gap:5px}
+ .controls:has(#singleCut:not([hidden])) .solo.actions{grid-column:1/-1}
+ .controls{gap:8px 12px;padding:10px 12px;margin-top:12px}
+ .controls label{display:grid;grid-template-columns:1fr auto;gap:3px;line-height:1}
+ .controls input{grid-row:2;grid-column:1/-1}
+ #quality{font-size:11px;min-width:55px;padding:8px 6px}
+ #links{font-size:12px;gap:7px 12px}#metrics{font-size:11px}
+ #sample #lod{min-width:100%;font-size:13px}
+ #catalog{max-width:171px}#sample nav button{padding-inline:10px}
+ .solo button{font-size:12px}
+}
+@media(max-height:624px) and (orientation:landscape){
+ header{display:flex;justify-content:space-between;padding-top:10px}#hint{display:none}
+ footer{padding-top:48px;padding-bottom:8px}.story{display:flex;margin-bottom:8px}
+ h1{font-size:31px}.controls{margin-top:0;width:285px;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+ .controls label{display:grid;grid-template-columns:1fr auto;gap:1px;font-size:11px}
+ .controls input{grid-row:2;grid-column:1/-1;height:16px}
+ .actions button{font-size:11px;padding:4px 7px}
+ .conditions{grid-column:1/-1}.conditions select{font-size:11px;padding:4px 7px}
+ #links{font-size:11px}#sites{display:flex;font-size:12px;flex:0 1 auto}
+ #sites button{padding:6px 8px;white-space:nowrap}.brand a{display:none}
+}
+body.editing .story>div:first-child,body.editing .controls label,body.editing .conditions,body.editing footer>.dock{display:none!important}
+body.editing .controls{display:block;width:auto;min-width:243px}
+body.editing footer{padding-top:35px}
+body.editing .story{margin:0;justify-content:center}
+body.editing canvas{cursor:default}
+body.editing #guides circle{r:10px}
+@media(max-width:775px){body.editing .controls{max-width:290px;margin:auto}}
+@media(max-width:365px){
+  header{gap:7px}.brand a{padding-left:4px;font-size:11px}
+  .brand strong{font-size:20px}.tools select,.tools button{padding-inline:7px}
+  #mode{justify-self:start}#hint{top:55px}#reset{margin-left:0}
+  .controls{gap:7px}#catalog{max-width:139px}
+  #sample nav button{padding-inline:7px}#wire{padding:8px 10px}
+  #sites{font-size:11px}.actions button{padding:6px 5px}
+}
+@media(max-width:420px) and (max-height:700px){
+ h1{font-size:30px}
+ .controls{margin-top:8px;padding:8px 10px;gap:6px 9px}
+ footer{padding-top:47px}#links{font-size:11px}
+}
+</style></head>
+<body>
+<main id="stage" aria-label="Interactive plant preview"></main>
+<svg id="guides" aria-label="Grapevine path" hidden><path id="route"/></svg>
+<header>
+ <div class="brand"><strong>WeedsJS</strong><a href="./index.html">Field lab ↗</a></div>
+ <nav id="mode" aria-label="View"><button id="habitats" aria-pressed="true">Habitats</button><button id="specimens" aria-pressed="false">Specimens</button></nav>
+ <div class="tools"><select id="light" aria-label="Lighting"><option value="noon">Daylight</option><option value="sunset">Sunset</option><option value="cloud">Cloudy</option></select><button id="pause" class="mix">Pause</button></div>
+</header>
+<div id="hint"><span>Drag to orbit · Scroll to zoom</span><button id="reset">Reset</button></div>
+<aside id="dormant" hidden><span>Out of season</span><button id="wake">Show in season</button></aside>
+<output id="notice" hidden></output>
+<div id="status" role="status">Growing…</div>
+<aside id="snippet" hidden><div><span id="copyNote">Geometry code</span><button id="dismiss">Close</button></div><pre id="code"></pre></aside>
+<footer>
+  <div class="story">
+   <div><div id="kicker"></div><h1 id="title"></h1><div id="botanical" class="solo"><i id="scientific"></i><span id="nameScope"></span></div><div id="links" class="mix"></div><div id="metrics" class="solo"></div><output id="gardenCost" hidden></output></div>
+   <div class="controls">
+    <div class="actions conditions">
+      <select id="season" aria-label="Season"></select>
+      <select id="bloom" aria-label="Rose color" hidden><option value="pink">Pale pink</option><option value="cream">Cream</option><option value="red">Red</option></select>
+      <select id="shape" aria-label="Clipped form" hidden><option value="hedge">Hedge</option><option value="ball">Ball</option><option value="cone">Cone</option></select>
+      <button id="wide" aria-pressed="false" hidden>Wide view</button>
+      <button id="harvest" hidden>Harvest</button>
+    </div>
+    <div class="actions conditions" id="bedControls" hidden>
+      <select id="bedView" aria-label="Bed view"></select>
+      <button id="underground" aria-pressed="false" hidden>Show roots</button>
+    </div>
+    <div class="actions conditions" id="forestControls" hidden>
+      <select id="forestView" aria-label="Woodland view"><option value="trail">Forest trail</option><option value="ridge">Root ridge</option><option value="shelter">Fern hollow</option><option value="canopy">Leaf canopy</option></select>
+      <select id="scale" aria-label="Plant scale"><option value="natural">Natural</option><option value="monumental">Monumental</option></select>
+    </div>
+    <div class="actions conditions" id="gardenControls" hidden>
+      <select id="gardenView" aria-label="Garden view"><option value="garden">Garden</option><option value="gate">Close-up</option><option value="above">Overhead</option></select>
+      <select id="tier" aria-label="Plant detail"><option value="auto">Auto detail</option><option value="near">Near</option><option value="mid">Mid</option><option value="far">Far</option><option value="stand">Stand</option></select>
+    </div>
+    <label>Maturity<input id="age" type="range" min="0" max="100" step="1" value="54"><output id="ageVal"></output></label>
+    <label class="mix">Wind<input id="wind" type="range" min="0" max="125" value="47"><output id="windVal"></output></label>
+    <label id="yieldLine" hidden><span>Fruit</span><input id="yield" type="range" min="0" max="100" step="1" value="100"><output id="yieldVal"></output></label>
+    <label class="mower">Regrowth<input id="growth" type="range" min="0" max="100" step="1" value="100"><output id="growthVal"></output></label>
+    <div class="mower actions"><button id="mow">Mow</button><button id="regrow" class="strong">Regrow</button></div>
+    <div class="training actions"><button id="edit">Edit vine</button><button id="pathCode">Copy path</button></div>
+    <div class="solo actions"><button id="singleCut" hidden>Mow</button><button id="variant">Variant 1</button><button id="copy" class="strong">Copy JS</button></div>
+   </div>
+  </div>
+  <div class="dock mix">
+    <nav id="sites" aria-label="Select habitat"><button id="prevSite" aria-label="Previous habitat">←</button><select id="habitat" aria-label="Habitat"></select><button id="nextSite" aria-label="Next habitat">→</button></nav>
+    <div class="tools"><span id="stats"></span><select id="quality" aria-label="Quality"><option value="1">High</option><option value="0">Eco</option></select></div>
+  </div>
+  <div class="dock solo" id="sample">
+    <nav aria-label="Select plant"><button id="prev" aria-label="Previous plant">←</button><select id="catalog" aria-label="Plant"></select><button id="next" aria-label="Next plant">→</button></nav>
+    <nav id="lod" aria-label="Detail level"></nav>
+    <button id="wire" aria-pressed="false">Wireframe</button>
+  </div>
+</footer>
+<script type="module" src="./plants.js"></script>
+</body></html>

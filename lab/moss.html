@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Paint living moss and lichens on stone, roots or a local 3D mesh. See colonies spread, scrape them back and compare the detail levels.">
+<title>Moss Lab · WeedsJS</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#0a1714;--text:#fffbed;--lime:#e1efa7;--quiet:#b6c8bc;--line:#c2d6a526;--surface:#182a23;--shade:#0b1c17df}
+body{margin:0;background:var(--base);color:var(--text);font:14px/1.3 Arial,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+header,footer,.pair,nav,button,select,.brand,.controls{display:flex;align-items:center}
+header,footer{z-index:2;flex-shrink:0;justify-content:space-between;gap:14px;padding:14px clamp(16px,2.1vw,38px)}
+header{border-bottom:1px solid var(--line)}
+.brand,.pair{gap:10px}
+.brand a,h2{color:inherit;text-decoration:none;font:italic 33px/1 Georgia,serif;letter-spacing:-.048em}
+.brand a:hover,#copy:hover{color:var(--lime)}
+small,label{color:var(--lime);font:bold 10px/1.2 Arial,sans-serif;letter-spacing:1.55px;text-transform:uppercase}
+.brand small{border-left:1px solid #e8f4bd4d;padding-left:13px;margin-left:4px;white-space:nowrap}
+nav{background:var(--surface);padding:4px;border-radius:26px}
+button,select{font:500 14px Arial,sans-serif;color:inherit;gap:7px;cursor:pointer;background:transparent;border:0;border-radius:28px;justify-content:center;height:35px;white-space:nowrap;padding:0 16px}
+button:hover,select:hover,.solid{background:#374a3e}
+button:disabled{opacity:.34;pointer-events:none}
+button[aria-pressed=true],#grow{color:var(--base);background:var(--lime)}
+#grow{font-weight:bold;min-width:106px}
+#grow:hover{background:#fbffd2}
+:focus-visible{outline:2px solid #fff9ab;outline-offset:3px}
+svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#undo,#reset{padding:0 8px}#open{padding:0 14px;color:var(--quiet)}#open[aria-pressed=true]{color:var(--base)}
+#grow[aria-pressed=true] .start,#grow[aria-pressed=false] .pause{display:none}
+main{flex:1;min-height:0;position:relative;isolation:isolate;user-select:none;overflow:hidden;background:radial-gradient(ellipse at 60% 30%,#60766a,#1f3128)}
+main canvas{display:block;width:100%;height:100%;touch-action:none;position:absolute;inset:0;z-index:-3;outline:none}
+main:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-2;background:radial-gradient(ellipse at 51% 42%,transparent 34%,#0616154a 85%,#08161283 110%),linear-gradient(transparent 65%,#06141082)}
+main nav{position:absolute;top:20px;box-shadow:0 2px 14px #07161028;background:var(--shade);backdrop-filter:blur(8px)}
+main button,main select{height:33px;padding:0 13px;font-size:13px}
+#tools{left:24px}#views{right:24px}
+select{appearance:none;padding:0 29px 0 15px;border-left:1px solid var(--line);border-radius:0 22px 22px 0;margin-left:3px;max-width:134px}
+option{background:var(--surface);color:var(--text)}
+#views>svg{position:absolute;right:13px;pointer-events:none;width:12px}
+#ring{position:absolute;display:none;pointer-events:none;border:1.6px solid var(--lime);box-shadow:inset 0 0 0 1px #0e190b69,0 1px 5px #0a11042e;border-radius:50%;background:#c9ec7014;transform:translate(-50%,-50%);z-index:-1}
+#ring[data-mode=scrape]{border-color:#ffbc83;background:#c6683020}#ring[data-mode=wear]{border-color:#ffe8b1;background:#e6cc7915}
+main aside{position:absolute;bottom:23px;left:2.4%;right:2.4%;display:flex;align-items:end;justify-content:space-between;gap:14px;text-shadow:0 1px 13px #001207b3;pointer-events:none}
+h2{font-size:clamp(34px,3.8vw,60px);margin:0 0 10px;letter-spacing:-.043em}
+p{margin:0}
+#reference{margin:-2px 0 8px;color:#e4efc3}
+#reference i{font:italic clamp(16px,1.42vw,22px)/1.2 Georgia,serif}
+#reference span{margin-left:6px;letter-spacing:.1em;text-transform:uppercase;font-size:10px}
+@media(max-width:685px),(max-height:550px){#reference{margin:1px 0 4px}#reference i{font-size:14px}#reference span{font-size:8px;margin-left:2px}}
+#metrics{text-align:right;font-size:12px;line-height:1.7}
+#metrics b{font-size:14px}
+#copy{color:#f5fcdf;background:var(--shade);float:right;pointer-events:auto;margin-bottom:8px;height:31px;padding:0 13px}
+#scale{display:flex;align-items:center;gap:8px;position:absolute;right:24px;top:69px;padding:7px 12px;border-radius:20px;font-size:12px;background:var(--shade);pointer-events:none}
+#scale[hidden]{display:none}
+#scale i{height:6px;width:89px;border-radius:6px;background:linear-gradient(90deg,#1d2f28,#dcf779)}
+#scale[data-map=moisture] i{background:linear-gradient(90deg,#915f37,#39cff7)}
+#status{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:var(--shade);padding:14px 22px;text-align:center;border-radius:18px;pointer-events:none;max-width:90%;width:max-content}
+#status[hidden],input[hidden]{display:none}
+footer{gap:2.5vw;padding-block:12px 18px;border-top:1px solid var(--line)}
+#palette{display:flex;gap:5px;flex:1.37;min-width:0}
+#palette button{flex:1;flex-direction:column;height:auto;border-radius:12px;padding:6px 0 7px;min-width:0;gap:5px;color:var(--quiet);font-size:12px;position:relative}
+#palette button[aria-pressed=true]{color:var(--lime);background:#d2ed8d10}
+#palette button[aria-pressed=true]:after{content:'';position:absolute;bottom:0;left:30%;right:30%;height:2px;background:var(--lime)}
+#palette i{display:block;position:relative;aspect-ratio:1;width:min(4.5vw,68px);background-size:700% 100%;background-position:var(--sw) 50%;filter:drop-shadow(0 3px 4px #04110e)}
+.controls{gap:1.7vw;flex:1}
+label{display:block;position:relative;flex:1.07;font-size:10px;white-space:nowrap}
+output{position:absolute;right:0;font:normal 12px Arial;letter-spacing:0;text-transform:none;color:var(--text)}
+input[type=range]{accent-color:var(--lime);width:100%;margin:12px 0 0;display:block;height:25px;cursor:pointer}
+#actions{display:grid;gap:6px}
+#actions button{height:32px;font-size:13px;min-width:84px;border:1px solid var(--line)}
+#fill{background:#263b2d;color:var(--lime)}
+#fill:hover{background:#445c39}
+@media(max-width:1190px){
+ header{padding:10px 15px}
+ .pair{gap:4px}
+ footer{gap:16px;padding:8px 13px 10px}
+ .controls{gap:15px;display:grid;grid-template-columns:repeat(3,1fr)}
+ #actions button{min-width:67px}#palette{flex:1.13}
+ label{font-size:9px;letter-spacing:.91px}output{font-size:11px}
+ #undo,#reset{width:37px;font-size:0;gap:0}
+ #tools{left:15px}#views{right:15px}main nav{top:14px}
+}
+@media(max-width:900px){
+ header{flex-wrap:wrap;row-gap:7px;column-gap:5px}
+ .brand a{font-size:29px}.brand{gap:5px}.brand small{padding-left:9px;font-size:9px}
+ header nav button{padding:0 12px}
+ #open{padding:0 10px}
+ #tools button span{display:none}
+ footer{display:grid;grid-template-columns:1fr auto;row-gap:7px}
+ #palette{grid-column:1/3;gap:3px}#palette i{width:48px}
+ #actions{display:flex;gap:5px}label{letter-spacing:1px}
+ input[type=range]{margin:4px 0 0}
+ .controls{gap:24px}
+ #hint{font-size:12px}#stats{font-size:11px}
+ main aside{bottom:15px}
+}
+@media(max-width:685px){
+ header{display:grid;grid-template-columns:1fr auto;gap:7px 3px;padding:9px 12px}
+ .pair{grid-row:1;grid-column:2;gap:2px}
+ header nav{grid-row:2;grid-column:1/3;justify-content:center;justify-self:center}
+ header nav button{height:28px;flex:auto;min-width:15vw;font-size:13px}
+ #grow{height:32px;min-width:76px;font-size:13px;padding:0 11px}
+ #undo,#reset{width:32px;height:31px}
+ #scale{right:10px;top:51px;font-size:10px;padding:6px 10px}
+ #views button{font-size:12px;padding:0 10px}
+ main nav{top:10px;padding:3px}#tools{left:10px}#views{right:10px}
+ main button,main select{height:30px;font-size:12px;padding:0 10px}
+ #tools button{padding:0 9px}#views select{padding:0 20px 0 8px;max-width:76px}
+ #views>svg{right:8px}
+ main aside{left:14px;right:14px;align-items:end;gap:6px;bottom:15px}
+ #hint{font-size:11px;max-width:210px}
+ h2{font-size:31px;margin-bottom:6px}
+ #metrics{font-size:11px}#metrics b{font-size:12px}
+ #copy{font-size:11px;height:26px;margin:0 0 3px;display:block}
+ #metrics #stats{max-width:135px;font-size:10px;line-height:1.3}
+ footer{padding:7px 9px max(10px,env(safe-area-inset-bottom));gap:7px}
+ #palette i{width:min(11.9vw,54px)}
+ #palette button{font-size:10px;letter-spacing:-.25px;gap:3px}
+ #palette{gap:1px}
+ .controls{gap:17px}
+ #actions{display:grid;gap:3px}
+ #actions button{min-width:57px;font-size:12px;padding:0 10px;height:27px}
+ label{font-size:9px;letter-spacing:.86px}input[type=range]{margin:3px 0 0}
+}
+@media(max-width:480px){
+ .controls{gap:13px}#palette button{font-size:clamp(8px,2.4vw,11px)}
+ #palette i{width:11vw}
+ label{font-size:8px;letter-spacing:.47px}
+ output{position:static;display:block;font-size:11px;padding-top:3px}
+ input[type=range]{height:22px}
+ #tools button{padding:0 8px}
+ #metrics #stats{display:none}
+ #views button{font-size:11px;padding:0 8px}
+  #views select{width:76px;padding:0 16px 0 5px;font-size:11px}
+ #open{font-size:12px;flex:auto;min-width:94px}
+ .brand small{font-size:8px;letter-spacing:1.2px}
+}
+@media(max-width:365px){
+ #tools{left:6px}#views{right:6px}
+ #tools button{padding:0 6px}#views button{padding:0 7px}#views select{width:68px;padding-left:3px}
+ header nav button{padding:0 9px}
+ .brand small{display:none}
+ h2{font-size:26px}
+}
+@media(max-height:550px) and (min-width:600px){
+ header{display:flex;flex-wrap:nowrap;padding:5px 10px}
+ header nav{padding:2px}header nav button{min-width:auto;height:28px;font-size:12px;padding:0 10px}
+ .brand a{font-size:24px}.brand small,#hint,#stats{display:none}
+ #grow{min-width:78px;height:30px}
+ footer{display:flex;padding:5px 9px;gap:10px}
+ #palette{gap:0}#palette i{width:34px}#palette button{gap:2px;font-size:9px}
+ .controls{gap:10px;flex:.84}
+ label{font-size:8px}
+ output{position:static;display:block;font-size:10px;margin-top:3px}
+ input[type=range]{height:20px;margin-top:1px}
+ #actions{display:grid;gap:3px}#actions button{height:26px;padding:0 8px;min-width:52px;font-size:11px}
+ main aside{bottom:9px;left:13px;right:13px}h2{font-size:26px;margin-bottom:0}
+ main nav{top:8px;padding:3px}main button,main select{height:27px;font-size:11px}
+ #tools button{padding:0 9px}
+}
+</style></head>
+<body>
+<header>
+<div class="brand"><a href="./index.html" title="Back to the field lab">WeedsJS</a><small>Moss lab</small></div>
+<nav id="supports" aria-label="Surface">
+<button data-site="stone" aria-pressed="true">Stone</button>
+<button data-site="root">Root</button>
+<button data-site="wall">Wall</button>
+<button id="open" title="Open a local static GLB mesh"><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Open GLB</button>
+</nav>
+<div class="pair">
+<button id="undo" aria-label="Undo" title="Undo the last change" disabled><svg viewBox="0 0 24 24"><path d="M4 11h10a5 5 0 0 1 0 10H9M9 5l-6 6 6 6"/></svg>Undo</button>
+<button id="reset" aria-label="Reset" title="Reset this surface"><svg viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.4 7.1"/></svg>Reset</button>
+<button id="grow" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path class="start" d="M6 4v16l13-8Z" fill="currentColor"/><path class="pause" d="M8 5v14m8-14v14" stroke-width="4"/></svg><span>Grow</span></button>
+</div></header>
+<main id="stage">
+<nav id="tools" aria-label="Brush tool">
+<button data-tool="paint" title="Plant the selected species" aria-label="Paint" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 20 17 7m-9 9C3 5 14 6 21 3c-1 8-2 17-13 13Z"/></svg><span>Paint</span></button>
+<button data-tool="wear" title="Press a trail that recovers" aria-label="Wear"><svg viewBox="0 0 24 24"><path d="M3 18c5-3 13-3 18 0M12 2v10m-5-5 5 5 5-5"/></svg><span>Wear</span></button>
+<button data-tool="scrape" title="Remove growth" aria-label="Scrape"><svg viewBox="0 0 24 24"><path d="m3 13 10-10 8 8-9 9H9Zm5-5 8 8m-5 4h11"/></svg><span>Scrape</span></button>
+<button data-tool="orbit" title="Orbit around the surface" aria-label="Orbit"><svg viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5M4 9a9 9 0 0 1 16 1M20 15a9 9 0 0 1-16-1"/></svg><span>Orbit</span></button>
+</nav>
+<nav id="views" aria-label="Camera and detail">
+<button data-view="overview" aria-pressed="true">Overview</button>
+<button data-view="detail">Detail</button>
+<select aria-label="Detail level" id="lod" title="Detail level or field preview">
+<option value="auto">Auto</option><option value="near">Near</option><option value="mid">Mid</option><option value="far">Far</option>
+<option value="coverage">Coverage</option><option value="moisture">Moisture</option>
+</select>
+<svg viewBox="0 0 12 12"><path d="m2 4 4 4 4-4"/></svg>
+</nav>
+<div id="scale" hidden><span>Dry</span><i></i><span>Wet</span></div>
+<div id="ring" aria-hidden="true"></div>
+<div role="status" id="status">Preparing the first colony…</div>
+<aside>
+<div><h2 id="name">Mixed colony</h2><div id="reference" hidden><i id="scientific"></i> <span>Reference</span></div><p id="hint">Drag to paint · Right-drag to orbit · Scroll to zoom</p></div>
+<div id="metrics"><button id="copy" title="Copy JavaScript for this setup and the brush strokes">Copy JS</button><div style="clear:both"><b id="meter"></b></div><div id="stats"></div></div>
+</aside>
+</main>
+<footer>
+<div id="palette" role="group" aria-label="Species"></div>
+<div class="controls">
+<label>Brush <output for="radius">14 cm</output><input type="range" id="radius" min="4" max="36" value="14"></label>
+<label>Moisture <output for="wetness">66%</output><input type="range" id="wetness" min="0" max="100" value="66"></label>
+<label>Shade <output for="shade">52%</output><input type="range" id="shade" min="0" max="100" value="52"></label>
+</div>
+<div id="actions"><button id="fill" title="Seed the surface with the selected brush">Fill</button><button id="clear" title="Start on a bare surface">Clear</button></div>
+</footer>
+<input type="file" id="file" accept=".glb" hidden>
+<script type="module" src="./moss.js"></script>
+</body></html>

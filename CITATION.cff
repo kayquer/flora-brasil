@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "Se usar o Flora Brasil, cite assim."
+title: "Flora Brasil: vegetação procedural brasileira para Three.js e WebGPU"
+abstract: "Biblioteca JavaScript com 79 espécies e 39 paisagens brasileiras em estilo realista e low poly, laboratório 3D no navegador e pacote de 395 modelos GLB."
+type: software
+authors:
+  - given-names: Kayque
+    family-names: Rotondo
+version: 0.1.0
+date-released: 2026-12-20
+license: MIT
+repository-code: "https://github.com/kayquer/flora-brasil"
+url: "https://kayquer.github.io/flora-brasil/"
+keywords:
+  - plantas brasileiras
+  - vegetação procedural
+  - three.js
+  - webgpu
+  - low poly
+  - glb
+references:
+  - type: software
+    title: WeedsJS
+    authors:
+      - alias: maxliebscher
+    repository-code: "https://github.com/maxliebscher/WeedsJS"
+    license: MIT

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+test-results/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+dist-glb/
+arte/

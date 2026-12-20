@@ -1,0 +1,166 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Group,PerspectiveCamera} from 'three'
+import {createHedge} from 'flora-brasil'
+import {getHedgePlan,getPlantData,getPlantTemplate,getStandData,createPlantGeometry} from 'flora-brasil/geometry'
+
+const gate={path:[[-3,1],[3,1],[3,-2],[-3,-2]],width:.49,closed:true,
+  cornerRadius:.42,gaps:[{segment:0,from:1.9,to:4.1}],seed:713}
+const tiers=['near','mid','far','stand']
+const bytes=d=>d.index.byteLength+Object.values(d.attributes).reduce((n,a)=>n+a.byteLength,0)
+
+function core(d){
+  const vertices=new Set()
+  const {position,organ}=d.attributes
+  for(let i=0;i<organ.length;i++)if(organ[i]===0)vertices.add(position.subarray(i*3,i*3+3).join('/'))
+  return vertices
+}
+
+test('closed runs meet at sharp and rounded corners, including mixed detail tiers on slopes',()=>{
+  for(const cornerRadius of [0,.45]){
+    const plan=getHedgePlan({...gate,cornerRadius,heightAt:(x,z)=>.054*x-.08*z})
+    const joints=plan.spans.map(({index})=>core(getPlantData('boxHedge',{plan,span:index,lod:tiers[index%4]})))
+    assert.equal(plan.spans.filter(s=>s.endCap).length,1)
+    assert.equal(plan.spans.filter(s=>s.startCap).length,1)
+    for(const [i,s] of plan.spans.entries()){
+      const next=joints[(i+1)%joints.length]
+      const shared=[...joints[i]].filter(k=>next.has(k))
+      if(s.endCap)assert.equal(shared.length,0)
+      else assert.ok(shared.length>=9,'open seam at '+i)
+    }
+  }
+})
+
+test('the opening stays empty at the cut planes, including leaves and merged gaps',()=>{
+  for(const species of ['boxHedge','yewHedge']){
+    const plan=getHedgePlan({...gate,species,gaps:[{segment:0,from:2.1,to:4.1},{segment:0,from:1.9,to:2.9}]})
+    let last=Infinity
+    for(const lod of tiers){
+      const d=getPlantData(species,{plan,lod})
+      assert.ok(bytes(d)<last)
+      last=bytes(d)
+      let cursor=0
+      for(const {start,count,index,bounds:{min,max}} of d.spans){
+        assert.equal(start,cursor)
+        cursor+=count
+        assert.ok(count>0)
+        for(const v of d.index.subarray(start,cursor)){
+          const p=d.attributes.position,k=v*3
+          for(let j=0;j<3;j++)assert.ok(p[k+j]>=min[j]-1e-6&&p[k+j]<=max[j]+1e-6)
+          if(plan.spans[index].segment===0)assert.ok(Math.abs(p[k])>=1.09999)
+        }
+      }
+      assert.equal(cursor,d.index.length)
+      if(lod==='stand')assert.ok(d.index.length/3<500)
+    }
+    const empty=getPlantData(species,{plan,lod:'mid',growth:0})
+    assert.ok(empty.spans.every(s=>!s.count&&!s.start))
+  }
+})
+
+test('edits leave unrelated spans byte-identical, and a prepared span needs no terrain callbacks',()=>{
+  const path=[[0,0],[2,0],[2,2],[4,2],[4,4],[6,4]]
+  let samples=0
+  const options={path,seed:316,width:.44,heightAt:(x,z)=>{samples++;return .1*Math.sin(x+z)}}
+  const before=getHedgePlan(options)
+  const after=getHedgePlan({...options,path:[...path.slice(0,-1),[6,5]]})
+  assert.ok(after.spans.some((s,i)=>s.key!==before.spans[i].key))
+  const n=samples
+  for(const {index:span,key} of before.spans.filter(s=>s.segment<=2)){
+    assert.equal(after.spans[span].key,key)
+    const a=getPlantData('boxHedge',{plan:before,span,lod:'mid'})
+    const b=getPlantData('boxHedge',{plan:after,span,lod:'mid'})
+    assert.deepEqual(a,b)
+    assert.equal(a.spans[0].start,0)
+    assert.equal(a.spans[0].count,a.index.length)
+  }
+  assert.equal(samples,n)
+  const g=createPlantGeometry('boxHedge',{plan:after,span:0,lod:'far'})
+  assert.equal(g.userData.spans[0].key,after.spans[0].key)
+  g.dispose()
+})
+
+test('topiary shares its footprint and contact height through the full detail range',()=>{
+  for(const shape of ['ball','cone']){
+    const plan=getHedgePlan({shape,species:'yewHedge',width:.75,center:[2,3],heightAt:()=>.31})
+    let last=Infinity
+    for(const lod of tiers){
+      const d=getPlantTemplate('yewHedge',{plan,lod})
+      const p=d.attributes.position
+      assert.ok(d.count<last)
+      last=d.count
+      let min=Infinity,top=-Infinity
+      for(let i=0;i<p.count;i++){
+        assert.ok(Math.hypot(p.getX(i)-2,p.getZ(i)-3)<=.375001)
+        min=Math.min(min,p.getY(i));top=Math.max(top,p.getY(i))
+      }
+      assert.ok(Math.abs(min-.31)<1e-6&&Math.abs(top-.31-plan.height)<.055)
+    }
+  }
+  let n=0
+  const stand=getStandData('boxHedge',{shape:'ball',roots:[{x:0,z:0},{x:2,z:3}],heightAt:()=>{n++;return 6}})
+  assert.equal(n,2)
+  assert.equal(stand.bounds.min[1],6)
+})
+
+test('hedge plans reject invalid cuts, singular bends and crossing runs',()=>{
+  for(const options of [
+    {gaps:[{segment:1,from:0,to:1}]},{gaps:[{segment:0,from:1,to:3}]},{width:-1},
+    {path:[[0,0],[0,0]]},{path:[[0,0],[1,1],[0,1],[1,0]]},{path:[[0,0],[1,0],[.5,0]]},
+    {path:[[0,0],[3,0],[3,.23],[0,.23]]},{shape:'cone',path:gate.path}
+  ])assert.throws(()=>getHedgePlan(options))
+  assert.throws(()=>getPlantData('boxHedge',{span:12}))
+  assert.throws(()=>getPlantData('yewHedge',{plan:getHedgePlan()}))
+  assert.equal(getPlantData('boxHedge',{gaps:[{segment:0,from:0,to:2.3}]}).index.length,0)
+})
+
+test('cross-slope contact stays planted as the clipped crown grows',()=>{
+  const plan=getHedgePlan({heightAt:(x,z)=>.16*z,width:.6})
+  for(const growth of [.17,.8,1]){
+    const {attributes:a}=getPlantData('boxHedge',{lod:'stand',plan,growth})
+    let contacts=0
+    for(let i=0;i<a.organ.length;i++){
+      const delta=a.position[i*3+1]-.16*a.position[i*3+2]
+      assert.ok(delta>=-1e-6)
+      if(Math.abs(delta)<1e-6)contacts++
+    }
+    assert.ok(contacts>=4)
+  }
+})
+
+test('the renderer streams one draw per hedge and releases each requested detail mesh once',()=>{
+  const parent=new Group(),camera=new PerspectiveCamera(50,1,.01,90)
+  const field=createHedge({species:'yewHedge',path:[[-1,0],[1,0]],distance:32})
+  parent.position.set(6,1,-2);parent.rotation.y=.27
+  parent.add(field.group)
+  const visible=d=>{
+    camera.position.set(6,1.8,d-2)
+    camera.lookAt(6,1.8,-2)
+    field.update(camera,1.5,.4)
+    return field.group.children.filter(m=>m.visible)
+  }
+  assert.equal(visible(42).length,0)
+  assert.equal(field.group.children.length,0)
+  const rendered=new Set()
+  let disposed=0
+  for(const [d,tier] of [[22,'stand'],[12,'far'],[6,'mid'],[2,'near']]){
+    const active=visible(d)
+    assert.equal(active.length,1)
+    const mesh=active[0]
+    assert.ok(mesh.name.endsWith(tier))
+    assert.equal(mesh.geometry.userData.spans.length,1)
+    assert.equal(mesh.geometry.index.count,getPlantTemplate('yewHedge',{plan:field.plan,lod:tier}).count)
+    mesh.geometry.addEventListener('dispose',()=>disposed++)
+    rendered.add(mesh)
+  }
+  field.setConditions({season:'winter',drought:.2,wetness:.6})
+  field.setHeight(2)
+  assert.ok(rendered.has(visible(22)[0]))
+  field.setGrowth(0)
+  assert.equal(visible(2).length,0)
+  field.dispose();field.dispose()
+  assert.equal(disposed,4)
+  assert.equal(parent.children.length,0)
+  assert.equal(visible(2).length,0)
+  assert.throws(()=>createHedge({lod:'macro'}))
+})

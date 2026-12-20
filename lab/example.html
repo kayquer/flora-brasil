@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WeedsJS · Light study</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2311261d'/%3E%3Cpath fill='%23dbee99' d='M14 26Q12 16 6 11Q12 12 16 20Q16 10 23 5Q19 13 19 21Q22 15 28 14Q23 18 21 26Z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#d9dedb;color:#f6f7ed;font:14px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}
+header,aside,.row{display:flex;align-items:center;gap:14px}header{position:fixed;inset:0 0 auto;justify-content:space-between;padding:18px 24px;color:#162821}
+h1{font:italic 28px Georgia;margin:0}aside{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px 15px;border:1px solid #fff4;background:#12201ef0;border-radius:22px;white-space:nowrap;box-shadow:0 8px 24px #12190442}
+button,select{color:inherit;font:inherit;cursor:pointer;background:#ffffff1a;border:0;border-radius:30px;padding:8px 15px}select{color:#fff;background:#172920;max-width:54vw}
+button:hover{background:#ffffff30}button[aria-pressed=true]{color:#162821;background:#dceeb2}
+input{accent-color:#d6ed91;width:min(28vw,210px);vertical-align:middle;margin:0 2px}
+label{display:flex;align-items:center;gap:7px;flex:1}
+#surface{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;border-top:1px solid #fff3;padding-top:10px}
+#surface label{display:grid;grid-template-columns:1fr auto;font-size:12px;gap:5px}
+#surface input{width:100%;margin:0;grid-column:span 2;grid-row:2}
+output{color:#def4b1;font-variant-numeric:tabular-nums}
+@media(max-width:550px){header{padding:12px}h1{font-size:22px}aside{gap:9px;padding:10px 12px;font-size:12px;bottom:12px}button,select{padding:7px 10px}.row,#surface{gap:8px}#surface label{font-size:11px}}
+@media(max-width:380px){button{padding:6px 7px}.row{gap:5px}input{width:24vw}#surface{gap:6px}}
+</style></head>
+<body>
+<header><h1>Light study</h1><select id="plant" aria-label="Plant">
+<optgroup label="Grass"><option value="meadow">Wild Meadow</option><option value="painterly">Painterly</option><option value="lawn">Lawn</option></optgroup>
+<optgroup label="Biomes"><option value="wildflowers">Wildflowers</option><option value="hayfield">Summer meadow</option><option value="dry">Dry grassland</option><option value="floodplain">Floodplain</option><option value="reeds">Reed bed</option><option value="thicket">Bramble edge</option><option value="tracks">Field tracks</option><option value="garden">Cottage garden</option></optgroup>
+</select></header>
+<aside aria-label="Sun and surface">
+<div class="row"><label>Sun <input id="sun" type="range" min="-95" max="95" value="-24" step="1"></label>
+<button id="shadow" aria-pressed="true">Shadows on</button><button id="pause">Pause</button></div>
+<div id="surface">
+<label>Wetness<input data-condition id="wetness" type="range" value="0"><output for="wetness"></output></label>
+<label>Drought<input data-condition id="drought" type="range" value="0"><output for="drought"></output></label>
+<label>Maturity<input data-condition id="maturity" type="range" value="50"><output for="maturity"></output></label>
+</div></aside>
+<script type="module" src="./example.js"></script></body></html>

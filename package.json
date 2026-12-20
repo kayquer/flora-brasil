@@ -1,0 +1,68 @@
+{
+  "name": "flora-brasil",
+  "version": "0.1.0",
+  "description": "Vegetação procedural brasileira para Three.js e WebGPU: 79 espécies e 39 paisagens em estilo realista e low poly, com clima, som e pacote GLB.",
+  "license": "MIT",
+  "author": "Kayque Rotondo",
+  "contributors": [
+    "maxliebscher (motor de vegetação WeedsJS, MIT)"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "homepage": "https://github.com/kayquer/flora-brasil#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kayquer/flora-brasil.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kayquer/flora-brasil/issues"
+  },
+  "keywords": [
+    "three",
+    "threejs",
+    "webgpu",
+    "vegetation",
+    "procedural",
+    "tsl",
+    "brasil",
+    "flora",
+    "low-poly",
+    "glb"
+  ],
+  "main": "./src/field.js",
+  "exports": {
+    ".": "./src/field.js",
+    "./grass": "./src/grass.js",
+    "./crops": "./src/crops.js",
+    "./geometry": "./src/geometry.js",
+    "./brasil": "./src/brasil/index.js",
+    "./lowpoly": "./src/lowpoly/index.js",
+    "./lowpoly/webgpu": "./src/lowpoly/webgpu.js"
+  },
+  "files": [
+    "src",
+    "docs/API.md"
+  ],
+  "scripts": {
+    "dev": "vite lab --open /brasil.html",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check.mjs && node scripts/check.mjs gl && node scripts/verify-field.mjs && node scripts/verify-field.mjs --gl && node scripts/verify-host.mjs && node scripts/verify-host.mjs --gl",
+    "check:contacts": "node scripts/verify-contacts.mjs",
+    "check:moss": "node scripts/verify-moss.mjs && node scripts/verify-moss.mjs --gl",
+    "check:climbers": "node scripts/verify-climbers.mjs",
+    "check:plants": "node scripts/verify-plants.mjs && node scripts/verify-plants.mjs --gl",
+    "motion": "node scripts/motion.mjs",
+    "test:brasil": "node --test test/brasil.test.mjs",
+    "glb": "node scripts/exportar-glb.mjs --saida dist-glb",
+    "fotos:brasil": "node scripts/fotos-brasil.mjs"
+  },
+  "peerDependencies": {
+    "three": ">=0.185.1 <0.188.0"
+  },
+  "devDependencies": {
+    "playwright": "1.60.0",
+    "three": "0.187.0",
+    "vite": "8.2.0"
+  }
+}
