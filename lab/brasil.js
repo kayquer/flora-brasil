@@ -129,7 +129,17 @@ pano.visible=false
 pano.frustumCulled=false
 scene.add(pano)
 let panoAltura=1,raio=220
-const fundoBase=new T.Color(0xb9cdd6),neblinaBase=new T.Color(0xc9d2c6),ceuBase=new T.Color(0xe2eeff)
+const fundoBase=new T.Color(0xb9cdd6),neblinaBase=new T.Color(0xc9d2c6),ceuBase=new T.Color(0xe2eeff),saiaBase=new T.Color(0xc9d2c6)
+// Saia: continua o fundo para baixo na cor da última linha da pintura. Com a
+// câmera alta ou a tela larga, o chão 3D some antes da borda de baixo do
+// cilindro, e sem ela aparecia uma faixa da cor do céu entre os dois.
+const saia=new T.Mesh(new T.CylinderGeometry(1,1,1,160,1,true),
+  new T.MeshBasicMaterial({side:T.BackSide,depthWrite:false,fog:false}))
+saia.position.y=-.5-1.5+.002
+saia.scale.set(.999,3,.999)
+saia.renderOrder=-11
+saia.frustumCulled=false
+pano.add(saia)
 const imagens=new Map()
 function carregaImagem(url){
   if(!imagens.has(url))imagens.set(url,new Promise((ok,erro)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=erro;i.src=url}))
@@ -163,6 +173,7 @@ async function aplicaFundo(id){
     // some na distância exatamente na cor do fundo pintado.
     neblinaBase.copy(media(ctx,Math.min(h-1,Math.round(h*(HORIZONTE+.02))),w))
     ceuBase.copy(fundoBase).lerp(new T.Color(0xffffff),.55)
+    saiaBase.copy(media(ctx,h-2,w))
   }
   panoAltura=2*Math.PI*raio*h/(COPIAS*w)
   pano.scale.set(raio,panoAltura,raio)
@@ -281,6 +292,7 @@ function ceu(){
   tinta.lerp(tmp.copy(C.poente).multiplyScalar(1.15),crep*.42*sat(solF*3))
   tinta.lerp(C.cinza,mol*.45).multiplyScalar(1-.32*mol)
   pano.material.color.copy(tinta)
+  saia.material.color.copy(saiaBase).multiply(tinta)
   nuvem.cobertura.value=[0,.62,.86,1][state.chuva]
   nuvem.escuro.value=[0,.12,.32,.5][state.chuva]
   nuvem.cor.value.copy(C.cinza).lerp(C.branco,.45).multiply(tinta).multiplyScalar(.5+.5*solF)
